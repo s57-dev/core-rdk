@@ -1,6 +1,7 @@
 # Kas / BitBake build artifacts
 /build/
 /layers/
+/meta-core-rdk/
 /artifacts/
 /*.log
 *.pyc

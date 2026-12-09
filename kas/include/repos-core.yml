@@ -1,4 +1,4 @@
-# In-tree meta-core-rdk + shared Core build settings.
+# External meta-core-rdk + shared Core build settings.
 # Machine is set by the top-level kas/*.yml (qemuarm / qemux86-64).
 header:
   version: 14
@@ -9,7 +9,7 @@ repos:
   meta-core-rdk:
     path: meta-core-rdk
     url: https://github.com/s57-dev/meta-core-rdk
-    refspec: main
+    branch: main
 
 bblayers_conf_header:
   standard: |

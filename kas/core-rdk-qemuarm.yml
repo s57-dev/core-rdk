@@ -1,8 +1,8 @@
 header:
   version: 14
   includes:
-    - include/repos-oss.yml
-    - include/repos-core.yml
+    - kas/include/repos-oss.yml
+    - kas/include/repos-core.yml
 
 machine: qemuarm
 target: core-rdk-image

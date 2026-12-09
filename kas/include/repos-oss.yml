@@ -7,14 +7,16 @@ repos:
 
   poky:
     url: "https://github.com/rdkcentral/poky.git"
-    refspec: refs/tags/rdk-4.7.0
+    tag: rdk-4.7.0
+    commit: 1de9f7c01b47480b195f2beb257ed14427c729f8
     path: layers/poky
     layers:
       meta:
 
   meta-openembedded:
     url: "https://github.com/rdkcentral/meta-openembedded.git"
-    refspec: refs/tags/rdk-4.0.0
+    tag: rdk-4.0.0
+    commit: 4ad41baed6236d499804cbfc4f174042d84fce97
     path: layers/meta-openembedded
     layers:
       meta-oe:
