@@ -21,20 +21,26 @@ https://github.com/s57-dev/meta-core-rdk
 
 ```
 core-rdk/
-├── meta-core-rdk/          # Yocto layer + distro
+├── .github/workflows/
+│   ├── build-verification.yml  # Push / PR / manual qemuarm build verification
+│   └── nightly-build.yml       # Scheduled nightly qemuarm build + GitHub Release
+├── Dockerfile                  # rdk-kas-builder image definition
+├── container-entrypoint        # kas-container entrypoint
 ├── kas/
 │   ├── core-rdk-qemuarm.yml
 │   ├── core-rdk-qemux86-64.yml
-│   ├── patches/qemux86-64/ # x86-only meta-core-rdk patches (via kas)
+│   ├── patches/qemux86-64/     # x86-only meta-core-rdk patches (via kas)
 │   └── include/
 │       ├── repos-oss.yml
-│       └── repos-core.yml
+│       └── repos-core.yml      # fetches meta-core-rdk (gitignored locally)
 ├── scripts/
-│   ├── map-core-v.py       # JSON → BOM status table
-│   └── start-qemu.sh       # runqemu wrapper (GTK + virgl)
+│   ├── bom-in-build.py         # JSON → packagegroup inclusion report
+│   ├── map-core-v.py           # JSON → BOM status table
+│   ├── package-qemuarm.sh      # package qemuarm images + start-qemu.sh
+│   └── start-qemu.sh           # runqemu wrapper (GTK + virgl)
 └── docs/
-    ├── bom.md              # generated mapping
-    └── core-components/    # Core-V BOM JSON (+ schema)
+    ├── bom.md                  # generated mapping
+    └── core-components/        # Core-V BOM JSON (+ schema)
 ```
 
 
@@ -47,26 +53,33 @@ core-rdk/
 python3 -m venv venv
 source venv/bin/activate
 pip install 'kas>=4.0'
+docker build -t rdk-kas-builder:latest .
 ```
-
-Use a Yocto-capable container image (for example the monorepo `rdk-kas-builder:latest`,
-or ghcr.io/siemens/kas).
 
 ## Build
 
 ```bash
-export KAS_CONTAINER_IMAGE=rdk-kas-builder:latest   # or your kas image
+export KAS_CONTAINER_IMAGE=rdk-kas-builder:latest
 kas-container build kas/core-rdk-qemuarm.yml      # ARM
 kas-container build kas/core-rdk-qemux86-64.yml   # x86-64
 ```
 
 ### CI (qemuarm)
 
-GitHub Actions workflow [`.github/workflows/qemuarm-build.yml`](.github/workflows/qemuarm-build.yml)
-builds `kas/core-rdk-qemuarm.yml` on a **self-hosted** runner (Docker +
-`rdk-kas-builder` from the repo `Dockerfile`), then uploads the QEMU image
-artifact. Triggers: `workflow_dispatch`, and push/PR to `main` when `kas/`,
-`meta-core-rdk/`, or the Dockerfile change.
+Both workflows run on a **self-hosted** runner (Docker + `rdk-kas-builder` built
+from the repo `Dockerfile`) and reuse persistent `DL_DIR` / `SSTATE_DIR` caches
+under `$HOME/.cache/core-rdk/` (overridable via `CORE_RDK_DL_DIR` and
+`CORE_RDK_SSTATE_DIR`):
+
+- **Build Verification** ([`.github/workflows/build-verification.yml`](.github/workflows/build-verification.yml)):
+  runs on push/PR to `main` (and `workflow_dispatch`), builds
+  `kas/core-rdk-qemuarm.yml`, and uploads `core-rdk-qemuarm-<sha>.tar.gz` plus
+  its SHA-256 checksum as a workflow artifact.
+- **Nightly Build** ([`.github/workflows/nightly-build.yml`](.github/workflows/nightly-build.yml)):
+  runs daily at `02:00 UTC` (and `workflow_dispatch`), checks for changes in
+  `core-rdk` or `meta-core-rdk`, builds `kas/core-rdk-qemuarm.yml`, uploads the
+  artifact, pushes a `nightly-YYYYMMDD` annotated tag, and publishes a GitHub
+  Release with the ARM archive and checksum.
 
 x86-only changes to `meta-core-rdk` must be kas patches under
 `kas/patches/qemux86-64/` (wired from `kas/core-rdk-qemux86-64.yml`), not

@@ -1,0 +1,99 @@
+name: Build Verification (qemuarm)
+
+# Verifies the Core RDK ARM (qemuarm) image builds cleanly via kas-container
+# and publishes the packaged QEMU ARM artifact.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'kas/**'
+      - 'scripts/**'
+      - 'Dockerfile'
+      - 'container-entrypoint'
+      - '.github/workflows/build-verification.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'kas/**'
+      - 'scripts/**'
+      - 'Dockerfile'
+      - 'container-entrypoint'
+      - '.github/workflows/build-verification.yml'
+  workflow_dispatch:
+    inputs:
+      clean_build:
+        description: 'Skip shared sstate cache and clean build/ before building'
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: build-verification-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build-qemuarm:
+    runs-on: self-hosted
+    timeout-minutes: 720
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Determine artifact metadata
+        id: meta
+        run: |
+          short_sha="$(echo '${{ github.sha }}' | cut -c1-12)"
+          echo "short_sha=${short_sha}" >> "$GITHUB_OUTPUT"
+          echo "artifact_name=core-rdk-qemuarm-${short_sha}" >> "$GITHUB_OUTPUT"
+
+      - name: Build kas container image
+        run: docker build -t rdk-kas-builder:latest .
+
+      - name: Ensure kas-container is installed
+        run: |
+          VENV="/tmp/kas-venv-core-rdk"
+          if [[ ! -x "${VENV}/bin/kas-container" ]]; then
+            python3 -m venv "${VENV}"
+            "${VENV}/bin/pip" install --upgrade pip
+            "${VENV}/bin/pip" install 'kas>=4.0'
+          fi
+          echo "${VENV}/bin" >> "$GITHUB_PATH"
+
+      - name: Prepare build caches
+        run: |
+          DL_DIR="${CORE_RDK_DL_DIR:-$HOME/.cache/core-rdk/downloads}"
+          SSTATE_DIR="${CORE_RDK_SSTATE_DIR:-$HOME/.cache/core-rdk/sstate-cache}"
+          mkdir -p "${DL_DIR}" "${SSTATE_DIR}"
+          echo "DL_DIR=${DL_DIR}" >> "$GITHUB_ENV"
+          if [[ "${{ github.event_name == 'workflow_dispatch' && inputs.clean_build }}" == "true" ]]; then
+            rm -rf build
+          else
+            echo "SSTATE_DIR=${SSTATE_DIR}" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build core-rdk-image (qemuarm)
+        env:
+          KAS_CONTAINER_IMAGE: rdk-kas-builder:latest
+        run: kas-container build kas/core-rdk-qemuarm.yml
+
+      - name: Package QEMU ARM build
+        run: |
+          ./scripts/package-qemuarm.sh \
+            --name "${{ steps.meta.outputs.artifact_name }}" \
+            --commit "${{ github.sha }}" \
+            --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+
+      - name: Upload QEMU ARM build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.meta.outputs.artifact_name }}
+          path: |
+            artifacts/${{ steps.meta.outputs.artifact_name }}.tar.gz
+            artifacts/${{ steps.meta.outputs.artifact_name }}.tar.gz.sha256
+          if-no-files-found: error
+          retention-days: 14
