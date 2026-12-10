@@ -1,11 +1,11 @@
 # RDK Core
 
-Standalone  **Core RDK** build: portable middleware on top of
+Standalone **Core RDK** build: portable middleware on top of
 OSS (poky / OpenEmbedded), authored in `meta-core-rdk`.
 
-Note: this is a sample target for Core RDK, the core layer is a separate component:
-
-https://github.com/s57-dev/meta-core-rdk
+- Core layer: https://github.com/s57-dev/meta-core-rdk
+- User manual: [docs/manual.md](docs/manual.md)
+- Prebuilt ARM releases: https://github.com/s57-dev/core-rdk/releases
 
 ## Decisions
 
@@ -36,10 +36,12 @@ core-rdk/
 ├── scripts/
 │   ├── bom-in-build.py         # JSON → packagegroup inclusion report
 │   ├── map-core-v.py           # JSON → BOM status table
-│   ├── package-qemuarm.sh      # package qemuarm images + start-qemu.sh
-│   └── start-qemu.sh           # runqemu wrapper (GTK + virgl)
+│   ├── package-qemuarm.sh      # package qemuarm images + launch scripts
+│   ├── run-qemuarm-standalone.sh # host qemu-system-arm launcher (no Docker/kas)
+│   └── start-qemu.sh           # runqemu wrapper (GTK + virgl via kas)
 └── docs/
     ├── bom.md                  # generated mapping
+    ├── manual.md               # full download, boot, and build manual
     └── core-components/        # Core-V BOM JSON (+ schema)
 ```
 

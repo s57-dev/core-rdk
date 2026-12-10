@@ -138,6 +138,7 @@ resolve_optional "core-rdk-image-qemuarm.manifest" \
     "core-rdk-image-qemuarm-*.rootfs.manifest" \
     "${STAGE_DIR}/images/core-rdk-image-qemuarm.manifest"
 
+install -m 0755 scripts/run-qemuarm-standalone.sh "${STAGE_DIR}/run-qemuarm.sh"
 install -m 0755 scripts/start-qemu.sh "${STAGE_DIR}/start-qemu.sh"
 
 {
@@ -152,7 +153,8 @@ install -m 0755 scripts/start-qemu.sh "${STAGE_DIR}/start-qemu.sh"
     echo "Built (UTC):   $(date -u +'%Y-%m-%dT%H:%M:%SZ')"
     echo
     echo "Contents:"
-    echo "  start-qemu.sh"
+    echo "  run-qemuarm.sh   (standalone host QEMU launcher)"
+    echo "  start-qemu.sh    (kas-container launcher for a full core-rdk workspace)"
     echo "  images/core-rdk-image-qemuarm.ext4"
     echo "  images/zImage"
     echo "  images/core-rdk-image-qemuarm.qemuboot.conf"
@@ -163,10 +165,13 @@ install -m 0755 scripts/start-qemu.sh "${STAGE_DIR}/start-qemu.sh"
         echo "  images/core-rdk-image-qemuarm.manifest"
     fi
     echo
-    echo "Boot:"
-    echo "  Copy images/* into build/tmp-glibc/deploy/images/qemuarm/ in a core-rdk workspace,"
-    echo "  then run:"
-    echo "    KAS_CONTAINER_IMAGE=rdk-kas-builder:latest ./scripts/start-qemu.sh"
+    echo "Quick Start (standalone, no Yocto/Docker needed):"
+    echo "  sudo apt install qemu-system-arm"
+    echo "  ./run-qemuarm.sh            # GTK + virgl display (1280x720)"
+    echo "  ./run-qemuarm.sh --headless # serial console only"
+    echo "  ssh -p 2222 root@localhost  # empty password"
+    echo
+    echo "Full manual: https://github.com/s57-dev/core-rdk/blob/main/docs/manual.md"
 } > "${STAGE_DIR}/README.txt"
 
 ARCHIVE="${OUT_DIR}/${NAME}.tar.gz"
