@@ -2,17 +2,13 @@ name: Build Verification (qemuarm)
 
 # Verifies the Core RDK ARM (qemuarm) image builds cleanly via kas-container
 # and publishes the packaged QEMU ARM artifact.
+#
+# Security: never triggers on pull_request (public repo + self-hosted runner).
+# Only authorized pushes to main and manual dispatches by the maintainer can
+# execute jobs on the self-hosted runner.
 
 on:
   push:
-    branches: [main]
-    paths:
-      - 'kas/**'
-      - 'scripts/**'
-      - 'Dockerfile'
-      - 'container-entrypoint'
-      - '.github/workflows/build-verification.yml'
-  pull_request:
     branches: [main]
     paths:
       - 'kas/**'
@@ -36,7 +32,24 @@ permissions:
   contents: read
 
 jobs:
+  authorize:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify maintainer and branch
+        run: |
+          if [[ "${{ github.actor }}" != "zoltan-ongithub" ]]; then
+            echo "Unauthorized actor: ${{ github.actor }}" >&2
+            exit 1
+          fi
+          if [[ "${{ github.ref }}" != "refs/heads/main" ]]; then
+            echo "Ref not allowed on self-hosted runner: ${{ github.ref }}" >&2
+            exit 1
+          fi
+
   build-qemuarm:
+    needs: authorize
+    if: ${{ github.actor == 'zoltan-ongithub' && github.ref == 'refs/heads/main' }}
+    environment: core-rdk-self-hosted
     runs-on: self-hosted
     timeout-minutes: 720
 

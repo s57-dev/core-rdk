@@ -2,8 +2,8 @@ name: Nightly Build (qemuarm)
 
 # Nightly Core RDK ARM (qemuarm) build.
 # Builds when core-rdk or meta-core-rdk has changed since the last nightly tag
-# (or whenever triggered manually via workflow_dispatch), uploads the ARM build
-# artifact, tags the commit, and publishes a GitHub Release.
+# (or whenever triggered manually by the maintainer via workflow_dispatch),
+# uploads the ARM build artifact, tags the commit, and publishes a GitHub Release.
 
 on:
   schedule:
@@ -30,11 +30,22 @@ permissions:
 
 jobs:
   check:
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
     outputs:
       needs_build: ${{ steps.check_changes.outputs.needs_build }}
       meta_core_sha: ${{ steps.check_changes.outputs.meta_core_sha }}
     steps:
+      - name: Verify authorization and branch
+        run: |
+          if [[ "${{ github.ref }}" != "refs/heads/main" ]]; then
+            echo "Ref not allowed on self-hosted runner: ${{ github.ref }}" >&2
+            exit 1
+          fi
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" && "${{ github.actor }}" != "zoltan-ongithub" ]]; then
+            echo "Unauthorized actor: ${{ github.actor }}" >&2
+            exit 1
+          fi
+
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
@@ -65,7 +76,10 @@ jobs:
 
   build:
     needs: check
-    if: needs.check.outputs.needs_build == 'true' || github.event_name == 'workflow_dispatch'
+    if: >-
+      (github.event_name == 'schedule' && needs.check.outputs.needs_build == 'true' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_dispatch' && github.actor == 'zoltan-ongithub' && github.ref == 'refs/heads/main')
+    environment: core-rdk-self-hosted
     runs-on: self-hosted
     timeout-minutes: 720
 
